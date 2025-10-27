@@ -210,59 +210,58 @@ class SingleBezierCurveModel:
 
 
 class TwoBezierCurveModel:
-    def __init__(self, control_point_model, method="CatmulClark"):
+
+    def __init__(self, control_point_model, method='CatmulClark'):
+        """TODO: Implement this function"""
         self.method = curve_method[method]
         self.control_point_model = control_point_model
-        x, y = self.get_bezier_points()
-        self.bezier_curve = Line2D(x, y)
+        x1, y1 = self.get_bezier_points()
+        x2, y2 = x1, y1  # Initialize with same points, will be updated
+        self.bezier_curve1 = Line2D(x1, y1)
+        self.bezier_curve2 = Line2D(x2, y2)
         self.trigger = self.control_point_model.trigger
         self.trigger.add_callback(self._refresh)
 
     def get_bezier_points(self, num=200):
+        """TODO: Implement this function"""
         return self.get_bezier_points_at(np.linspace(0, 1, num))
 
     def get_bezier_points_at(self, at, grid=256):
-        at = np.asarray(at)
-        if at.ndim == 0:
-            at = np.array([at])
-
-        low_mask = at < 0.5
-        high_mask = at >= 0.5
-
-        xp, yp, fixed = self.control_point_model.get_control_points()
-        assert fixed is not None
-
-        low_xp = xp[: fixed + 1]
-        low_yp = yp[: fixed + 1]
-        high_xp = xp[fixed:]
-        high_yp = yp[fixed:]
-
-        low_al = compute_arc_length(low_xp, low_yp, self.method).max()
-        high_al = compute_arc_length(high_xp, high_yp, self.method).max()
-
-        sf = min(low_al, high_al) / max(low_al, high_al)
-
-        high_at = at[high_mask]
-        low_at = at[low_mask]
-        if high_al < low_al:
-            high_at = high_at * 2 - 1
-            low_at = (0.5 - (0.5 - low_at) * sf) * 2
+        """TODO: Implement this function"""
+        xp, yp, _ = self.control_point_model.get_control_points()
+        if len(xp) < 2:
+            return np.array([]), np.array([])
+        
+        # Split control points into two curves
+        mid = len(xp) // 2
+        if mid == 0:
+            mid = 1
+            
+        # First curve uses first half + one overlapping point
+        xp1 = xp[:mid+1] if mid < len(xp) else xp
+        yp1 = yp[:mid+1] if mid < len(yp) else yp
+        
+        # Second curve uses second half with overlapping point
+        xp2 = xp[mid:] if mid < len(xp) else xp
+        yp2 = yp[mid:] if mid < len(yp) else yp
+        
+        if len(xp1) >= 2:
+            x1, y1 = compute_bezier_points(xp1, yp1, at, self.method, grid=grid)
         else:
-            high_at = (0.5 + (high_at - 0.5) * sf) * 2 - 1
-            low_at = low_at * 2
-
-        low_points = compute_bezier_points(
-            low_xp, low_yp, low_at, self.method, grid=grid
-        )
-        high_points = compute_bezier_points(
-            high_xp, high_yp, high_at, self.method, grid=grid
-        )
-        out = np.concatenate([low_points, high_points], 1)
-        return out
+            x1, y1 = np.array([]), np.array([])
+            
+        if len(xp2) >= 2:
+            x2, y2 = compute_bezier_points(xp2, yp2, at, self.method, grid=grid)
+        else:
+            x2, y2 = np.array([]), np.array([])
+            
+        return (x1, y1), (x2, y2)
 
     def _refresh(self):
-        x, y = self.get_bezier_points()
-        self.bezier_curve.set_data(x, y)
+        """TODO: Implement this function"""
+        (x1, y1), (x2, y2) = self.get_bezier_points()
+        self.bezier_curve1.set_data(x1, y1)
+        self.bezier_curve2.set_data(x2, y2)
 
 
 class BezierCurveView:
